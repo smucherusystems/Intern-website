@@ -11,6 +11,13 @@ from app.schemas import ProfileUpdate, ProfileResponse, DocumentResponse
 
 router = APIRouter(prefix="/api/students", tags=["students"])
 
+ALLOWED_CONTENT_TYPES = {
+    "application/pdf",
+    "application/msword",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+}
+ALLOWED_EXTENSIONS = {".pdf", ".doc", ".docx"}
+
 
 @router.get("/profile", response_model=ProfileResponse)
 async def get_profile(current_user: dict = Depends(require_student)):
@@ -24,13 +31,19 @@ async def get_profile(current_user: dict = Depends(require_student)):
 
 
 @router.put("/profile", response_model=ProfileResponse)
-async def update_profile(data: ProfileUpdate, current_user: dict = Depends(require_student)):
+async def update_profile(
+    data: ProfileUpdate, current_user: dict = Depends(require_student)
+):
     with get_db() as conn:
         conn.execute(
             """UPDATE student_profiles
-            SET full_name=?, phone=?, course=?, institution=?, skills=?, bio=?
-            WHERE user_id=?""",
-            (data.full_name, data.phone, data.course, data.institution, data.skills, data.bio, current_user["id"]),
+               SET full_name=?, phone=?, course=?, institution=?, skills=?, bio=?
+               WHERE user_id=?""",
+            (
+                data.full_name, data.phone, data.course,
+                data.institution, data.skills, data.bio,
+                current_user["id"],
+            ),
         )
         profile = conn.execute(
             "SELECT * FROM student_profiles WHERE user_id = ?", (current_user["id"],)
@@ -45,11 +58,33 @@ async def upload_document(
     current_user: dict = Depends(require_student),
 ):
     if doc_type not in ("cv", "transcript", "certificate"):
-        raise HTTPException(status_code=400, detail="Invalid document type. Must be cv, transcript, or certificate")
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid document type. Must be cv, transcript, or certificate",
+        )
+
+    # Validate file extension
+    ext = os.path.splitext(file.filename or "file")[1].lower()
+    if ext not in ALLOWED_EXTENSIONS:
+        raise HTTPException(
+            status_code=400,
+            detail="Only PDF and Word documents (.pdf, .doc, .docx) are accepted",
+        )
+
+    # Validate MIME type
+    if file.content_type and file.content_type not in ALLOWED_CONTENT_TYPES:
+        raise HTTPException(
+            status_code=400,
+            detail="Only PDF and Word documents are accepted",
+        )
 
     contents = await file.read()
     if len(contents) > MAX_FILE_SIZE:
-        raise HTTPException(status_code=400, detail="File too large. Maximum 10MB")
+        raise HTTPException(status_code=400, detail="File too large. Maximum 10 MB")
+
+    # PDF magic bytes check
+    if ext == ".pdf" and not contents.startswith(b"%PDF"):
+        raise HTTPException(status_code=400, detail="File does not appear to be a valid PDF")
 
     with get_db() as conn:
         profile = conn.execute(
@@ -59,17 +94,17 @@ async def upload_document(
             raise HTTPException(status_code=404, detail="Profile not found")
         student_id = profile["id"]
 
-    os.makedirs(os.path.join(UPLOAD_DIR, str(student_id)), exist_ok=True)
+    upload_dir = os.path.join(UPLOAD_DIR, str(student_id))
+    os.makedirs(upload_dir, exist_ok=True)
 
-    ext = os.path.splitext(file.filename or "file")[1]
     safe_filename = f"{doc_type}_{uuid.uuid4().hex[:8]}{ext}"
-    filepath = os.path.join(UPLOAD_DIR, str(student_id), safe_filename)
+    filepath = os.path.join(upload_dir, safe_filename)
 
     with open(filepath, "wb") as f:
         f.write(contents)
 
     with get_db() as conn:
-        # Remove old document of same type
+        # Replace old document of same type
         old_doc = conn.execute(
             "SELECT filepath FROM documents WHERE student_id = ? AND doc_type = ?",
             (student_id, doc_type),
@@ -77,7 +112,10 @@ async def upload_document(
         if old_doc:
             old_path = old_doc["filepath"]
             if os.path.exists(old_path):
-                os.remove(old_path)
+                try:
+                    os.remove(old_path)
+                except OSError:
+                    pass
             conn.execute(
                 "DELETE FROM documents WHERE student_id = ? AND doc_type = ?",
                 (student_id, doc_type),
@@ -87,7 +125,9 @@ async def upload_document(
             "INSERT INTO documents (student_id, doc_type, filename, filepath) VALUES (?, ?, ?, ?)",
             (student_id, doc_type, file.filename, filepath),
         )
-        doc = conn.execute("SELECT * FROM documents WHERE id = ?", (cursor.lastrowid,)).fetchone()
+        doc = conn.execute(
+            "SELECT * FROM documents WHERE id = ?", (cursor.lastrowid,)
+        ).fetchone()
 
     return DocumentResponse(**dict(doc))
 
@@ -123,7 +163,10 @@ async def delete_document(doc_id: int, current_user: dict = Depends(require_stud
             raise HTTPException(status_code=404, detail="Document not found")
 
         if os.path.exists(doc["filepath"]):
-            os.remove(doc["filepath"])
+            try:
+                os.remove(doc["filepath"])
+            except OSError:
+                pass
         conn.execute("DELETE FROM documents WHERE id = ?", (doc_id,))
 
     return {"message": "Document deleted"}

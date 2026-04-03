@@ -1,13 +1,28 @@
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, field_validator
 from typing import Optional
-from datetime import datetime
+import re
 
 
-# Auth
+# ─── Auth ────────────────────────────────────────────────────────────────────
+
 class RegisterRequest(BaseModel):
     email: EmailStr
     password: str
     role: str = "student"
+
+    @field_validator("password")
+    @classmethod
+    def password_strength(cls, v: str) -> str:
+        if len(v) < 8:
+            raise ValueError("Password must be at least 8 characters")
+        return v
+
+    @field_validator("role")
+    @classmethod
+    def valid_role(cls, v: str) -> str:
+        if v not in ("student", "admin"):
+            raise ValueError("Role must be 'student' or 'admin'")
+        return v
 
 
 class LoginRequest(BaseModel):
@@ -30,7 +45,8 @@ class UserResponse(BaseModel):
     created_at: Optional[str] = None
 
 
-# Student Profile
+# ─── Student Profile ──────────────────────────────────────────────────────────
+
 class ProfileUpdate(BaseModel):
     full_name: str = ""
     phone: str = ""
@@ -38,6 +54,14 @@ class ProfileUpdate(BaseModel):
     institution: str = ""
     skills: str = "[]"
     bio: str = ""
+
+    @field_validator("phone")
+    @classmethod
+    def valid_phone(cls, v: str) -> str:
+        cleaned = re.sub(r"[\s\-]", "", v)
+        if cleaned and not re.match(r"^(\+?254|0)\d{9}$", cleaned):
+            raise ValueError("Enter a valid Kenyan phone number (e.g. 0712345678)")
+        return cleaned
 
 
 class ProfileResponse(BaseModel):
@@ -51,7 +75,8 @@ class ProfileResponse(BaseModel):
     bio: str
 
 
-# Document
+# ─── Document ────────────────────────────────────────────────────────────────
+
 class DocumentResponse(BaseModel):
     id: int
     student_id: int
@@ -60,7 +85,8 @@ class DocumentResponse(BaseModel):
     uploaded_at: Optional[str] = None
 
 
-# Company
+# ─── Company ─────────────────────────────────────────────────────────────────
+
 class CompanyCreate(BaseModel):
     name: str
     email: EmailStr
@@ -108,9 +134,23 @@ class CompanyFullResponse(BaseModel):
     created_at: Optional[str] = None
 
 
-# Application
+# ─── Application ─────────────────────────────────────────────────────────────
+
+# Valid lifecycle statuses
+APPLICATION_STATUSES = ("sent", "viewed", "responded", "shortlisted", "accepted", "paid")
+
+
 class ApplicationCreate(BaseModel):
     company_ids: list[int]
+
+    @field_validator("company_ids")
+    @classmethod
+    def at_least_one(cls, v: list[int]) -> list[int]:
+        if not v:
+            raise ValueError("Select at least one company")
+        if len(v) > 20:
+            raise ValueError("Cannot apply to more than 20 companies at once")
+        return v
 
 
 class ApplicationResponse(BaseModel):
@@ -147,11 +187,29 @@ class ApplicationDetailResponse(BaseModel):
 class ApplicationStatusUpdate(BaseModel):
     status: str
 
+    @field_validator("status")
+    @classmethod
+    def valid_status(cls, v: str) -> str:
+        # Admin can set these; "paid" is set automatically
+        allowed = ("sent", "viewed", "responded", "shortlisted", "accepted")
+        if v not in allowed:
+            raise ValueError(f"Status must be one of: {', '.join(allowed)}")
+        return v
 
-# Payment
+
+# ─── Payment ─────────────────────────────────────────────────────────────────
+
 class PaymentInitiate(BaseModel):
     application_id: int
     phone_number: str
+
+    @field_validator("phone_number")
+    @classmethod
+    def valid_phone(cls, v: str) -> str:
+        cleaned = re.sub(r"[\s\-]", "", v)
+        if not re.match(r"^(\+?254|0)\d{9}$", cleaned):
+            raise ValueError("Enter a valid Kenyan phone number (e.g. 0712345678)")
+        return cleaned
 
 
 class PaymentResponse(BaseModel):
@@ -165,9 +223,12 @@ class PaymentResponse(BaseModel):
     completed_at: Optional[str] = None
 
 
-# Admin
+# ─── Admin ───────────────────────────────────────────────────────────────────
+
 class AdminApplicationResponse(BaseModel):
     id: int
+    student_id: Optional[int] = None
+    company_id: Optional[int] = None
     student_name: Optional[str] = None
     student_email: Optional[str] = None
     student_course: Optional[str] = None
@@ -178,3 +239,14 @@ class AdminApplicationResponse(BaseModel):
     email_sent: bool
     applied_at: Optional[str] = None
     updated_at: Optional[str] = None
+
+
+# ─── Notifications ────────────────────────────────────────────────────────────
+
+class NotificationResponse(BaseModel):
+    id: int
+    user_id: int
+    title: str
+    message: str
+    is_read: bool
+    created_at: Optional[str] = None
