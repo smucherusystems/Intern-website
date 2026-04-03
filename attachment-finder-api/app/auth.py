@@ -44,7 +44,7 @@ def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(securit
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
 
     with get_db() as conn:
-        user = conn.execute("SELECT id, email, role, is_active FROM users WHERE id = ?", (user_id,)).fetchone()
+        user = conn.execute("SELECT id, email, role, is_active FROM users WHERE id = ?", (int(user_id),)).fetchone()
 
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")

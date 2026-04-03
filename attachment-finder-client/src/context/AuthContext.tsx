@@ -25,7 +25,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    if (token) {
+    if (token && !user) {
       api
         .get("/api/auth/me")
         .then((res) => setUser(res.data))
@@ -34,29 +34,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setToken(null);
         })
         .finally(() => setIsLoading(false));
+    } else if (!token) {
+      setIsLoading(false);
     } else {
       setIsLoading(false);
     }
-  }, [token]);
+  }, [token, user]);
 
   const login = async (email: string, password: string) => {
     const res = await api.post("/api/auth/login", { email, password });
-    localStorage.setItem("token", res.data.access_token);
-    setToken(res.data.access_token);
+    const newToken = res.data.access_token;
+    localStorage.setItem("token", newToken);
     const meRes = await api.get("/api/auth/me", {
-      headers: { Authorization: `Bearer ${res.data.access_token}` },
+      headers: { Authorization: `Bearer ${newToken}` },
     });
     setUser(meRes.data);
+    setToken(newToken);
   };
 
   const register = async (email: string, password: string, role = "student") => {
     const res = await api.post("/api/auth/register", { email, password, role });
-    localStorage.setItem("token", res.data.access_token);
-    setToken(res.data.access_token);
+    const newToken = res.data.access_token;
+    localStorage.setItem("token", newToken);
     const meRes = await api.get("/api/auth/me", {
-      headers: { Authorization: `Bearer ${res.data.access_token}` },
+      headers: { Authorization: `Bearer ${newToken}` },
     });
     setUser(meRes.data);
+    setToken(newToken);
   };
 
   const logout = () => {

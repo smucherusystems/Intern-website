@@ -30,7 +30,7 @@ async def register(data: RegisterRequest):
                 (user_id,),
             )
 
-    token = create_access_token({"sub": user_id, "role": data.role})
+    token = create_access_token({"sub": str(user_id), "role": data.role})
     return TokenResponse(access_token=token, role=data.role, user_id=user_id)
 
 
@@ -47,7 +47,7 @@ async def login(data: LoginRequest):
     if not user["is_active"]:
         raise HTTPException(status_code=403, detail="Account deactivated")
 
-    token = create_access_token({"sub": user["id"], "role": user["role"]})
+    token = create_access_token({"sub": str(user["id"]), "role": user["role"]})
     return TokenResponse(access_token=token, role=user["role"], user_id=user["id"])
 
 
