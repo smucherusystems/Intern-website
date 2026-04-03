@@ -1,0 +1,108 @@
+You are an expert full-stack engineer. I already have a working web platform for “Attachment Finder Kenya” deployed on Fly.io. The project includes:
+
+* JWT authentication (login/register, role-based access)
+* Student portal (dashboard, profile, document upload, company browsing, applications)
+* Admin dashboard (stats, company CRUD, applications, users)
+* Email sending via SMTP
+* M-Pesa Daraja API (sandbox)
+* SQLite database
+
+Your task is to CONTINUE and IMPROVE this existing system (do NOT rebuild from scratch). First, analyze the entire codebase and explain the current architecture before making changes.
+
+Then implement the following improvements step-by-step:
+
+1. EMAIL SYSTEM (CRITICAL FIX)
+
+* Replace or upgrade SMTP system
+* Implement Gmail OAuth so emails are sent on behalf of the student securely
+* If OAuth is not possible, use platform email but:
+
+  * Set student email as reply-to
+  * Include full student identity in email body
+* Improve email templates (professional, clean, structured, attachments included)
+
+2. APPLICATION WORKFLOW SYSTEM
+   Create a full application lifecycle:
+
+* Draft → Sent → Viewed → Responded → Shortlisted → Accepted → Paid → Details Released
+* Store statuses in database
+* Update automatically where possible
+* Add manual update option (admin + student confirmation)
+
+3. PAYMENT GATING (CORE BUSINESS LOGIC)
+
+* When status = “Accepted”:
+
+  * Notify student WITHOUT full company details
+  * Prompt payment (M-Pesa)
+* After successful payment:
+
+  * Unlock full details (contact person, location, instructions)
+* Ensure this logic is secure and cannot be bypassed
+
+4. M-PESA IMPROVEMENT
+
+* Refactor Daraja API integration
+* Handle:
+
+  * payment request (STK push)
+  * callback confirmation
+  * transaction logging
+* Store payment status in database
+* Prepare code for production (not just sandbox)
+
+5. DATABASE IMPROVEMENT
+
+* Analyze SQLite structure
+* Suggest migration to PostgreSQL
+* Normalize tables (users, applications, companies, payments, documents)
+* Add relationships and indexes
+
+6. FILE STORAGE IMPROVEMENT
+
+* Replace local file storage with cloud (Firebase Storage or AWS S3)
+* Ensure secure upload and access
+* Validate file types (PDF, DOCX only)
+
+7. SECURITY IMPROVEMENTS
+
+* Add bcrypt password hashing (if not already)
+* Input validation and sanitization
+* Rate limiting (prevent spam applications)
+* Protect APIs (authorization checks everywhere)
+
+8. NOTIFICATION SYSTEM
+
+* Email notifications:
+
+  * Application sent
+  * Shortlisted
+  * Accepted
+  * Payment confirmation
+* Structure notifications cleanly
+
+9. ADMIN IMPROVEMENTS
+
+* Add company verification system (verified badge)
+* Admin approval before listings go live
+* Dashboard improvements (counts, filters)
+
+10. CODE QUALITY
+
+* Refactor messy code
+* Use clear folder structure
+* Add comments and documentation
+
+OUTPUT REQUIREMENTS:
+
+* Explain each improvement before implementing
+* Show updated file structure
+* Provide clean, production-ready code
+* Highlight any assumptions made
+* Ensure the system runs correctly after changes
+
+IMPORTANT:
+
+* Do NOT break existing working features
+* Build incrementally and test after each step
+* Keep the system optimized for Kenyan users (mobile-first, low bandwidth, M-Pesa focus)
