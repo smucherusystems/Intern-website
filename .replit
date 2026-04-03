@@ -54,6 +54,6 @@ localPort = 8000
 externalPort = 8000
 
 [deployment]
-deploymentTarget = "autoscale"
-run = ["bash", "-c", "cd attachment-finder-api && python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 & cd attachment-finder-client && npx serve dist -l 5000"]
+deploymentTarget = "cloudrun"
+run = ["sh", "-c", "npm run"]
 build = ["bash", "-c", "cd attachment-finder-client && npm install && npm run build"]
