@@ -7,31 +7,30 @@ from app.schemas import RegisterRequest, LoginRequest, TokenResponse, UserRespon
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 
-@router.post("/register", response_model=TokenResponse)
+@router.post("/register", response_model=TokenResponse, status_code=201)
 async def register(data: RegisterRequest):
-    if data.role not in ("student", "admin"):
-        raise HTTPException(status_code=400, detail="Invalid role")
-
+    """Public registration — always creates a student account regardless of role field."""
     with get_db() as conn:
-        existing = conn.execute("SELECT id FROM users WHERE email = ?", (data.email,)).fetchone()
+        existing = conn.execute(
+            "SELECT id FROM users WHERE email = ?", (data.email,)
+        ).fetchone()
         if existing:
             raise HTTPException(status_code=400, detail="Email already registered")
 
         hashed = hash_password(data.password)
         cursor = conn.execute(
             "INSERT INTO users (email, password_hash, role) VALUES (?, ?, ?)",
-            (data.email, hashed, data.role),
+            (data.email, hashed, "student"),  # always student — admin must be created by another admin
         )
         user_id = cursor.lastrowid
 
-        if data.role == "student":
-            conn.execute(
-                "INSERT INTO student_profiles (user_id) VALUES (?)",
-                (user_id,),
-            )
+        conn.execute(
+            "INSERT INTO student_profiles (user_id) VALUES (?)",
+            (user_id,),
+        )
 
-    token = create_access_token({"sub": str(user_id), "role": data.role})
-    return TokenResponse(access_token=token, role=data.role, user_id=user_id)
+    token = create_access_token({"sub": str(user_id), "role": "student"})
+    return TokenResponse(access_token=token, role="student", user_id=user_id)
 
 
 @router.post("/login", response_model=TokenResponse)
