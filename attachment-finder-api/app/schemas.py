@@ -6,6 +6,20 @@ import re
 # ─── Auth ────────────────────────────────────────────────────────────────────
 
 class RegisterRequest(BaseModel):
+    """Public registration — role is always forced to 'student' by the endpoint."""
+    email: EmailStr
+    password: str
+
+    @field_validator("password")
+    @classmethod
+    def password_strength(cls, v: str) -> str:
+        if len(v) < 8:
+            raise ValueError("Password must be at least 8 characters")
+        return v
+
+
+class AdminCreateUserRequest(BaseModel):
+    """Admin-only: create a user with any role."""
     email: EmailStr
     password: str
     role: str = "student"

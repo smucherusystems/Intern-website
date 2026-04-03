@@ -2,9 +2,10 @@ import logging
 
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
 
-from app.auth import require_admin
+from app.auth import require_admin, hash_password
 from app.database import get_db
 from app.schemas import (
+    AdminCreateUserRequest,
     CompanyCreate,
     CompanyUpdate,
     CompanyFullResponse,
@@ -214,6 +215,33 @@ async def list_users(_admin: dict = Depends(require_admin)):
             "SELECT id, email, role, is_active, created_at FROM users ORDER BY created_at DESC"
         ).fetchall()
     return [UserResponse(**dict(u)) for u in users]
+
+
+@router.post("/users", response_model=UserResponse, status_code=201)
+async def create_user(data: AdminCreateUserRequest, _admin: dict = Depends(require_admin)):
+    """Admin-only: create a student or admin account securely."""
+    with get_db() as conn:
+        existing = conn.execute(
+            "SELECT id FROM users WHERE email = ?", (data.email,)
+        ).fetchone()
+        if existing:
+            raise HTTPException(status_code=400, detail="Email already registered")
+
+        hashed = hash_password(data.password)
+        cursor = conn.execute(
+            "INSERT INTO users (email, password_hash, role) VALUES (?, ?, ?)",
+            (data.email, hashed, data.role),
+        )
+        user_id = cursor.lastrowid
+
+        if data.role == "student":
+            conn.execute("INSERT INTO student_profiles (user_id) VALUES (?)", (user_id,))
+
+        user = conn.execute(
+            "SELECT id, email, role, is_active, created_at FROM users WHERE id = ?",
+            (user_id,),
+        ).fetchone()
+    return UserResponse(**dict(user))
 
 
 @router.put("/users/{user_id}/toggle-active")
