@@ -1,0 +1,52 @@
+# Python virtual environment
+.pythonlibs/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+venv/
+env/
+ENV/
+
+# Replit specific
+.cache/
+.local/
+.agents/
+.replit
+replit.md
+
+# Build files
+dist/
+build/
+*.egg-info/
+*.egg
+
+# Dependencies
+node_modules/
+package-lock.json
+yarn.lock
+
+# Large files and archives
+*.zip
+*.tar.gz
+*.rar
+*.7z
+-r
+*-r
+
+# Environment variables
+.env
+.env.*
+*.log
+
+# IDE
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.temp
+*.swp
+*.swo
